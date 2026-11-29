@@ -286,7 +286,7 @@ contract HairtriggerTest is Test {
         assertTrue(r.inFlight());
         assertEq(r.inFlightRoundId(), 1);
 
-        // Same open gap again, cooldown elapsed — blocked by the in-flight window.
+        // Same open gap again, cooldown elapsed, blocked by the in-flight window.
         vm.prank(SYSTEM_ADDR);
         r.react(_swapLog(CHAIN_A, address(poolA), spA));
         assertEq(r.roundCounter(), 1, "in-flight blocks a second trigger");
@@ -335,7 +335,7 @@ contract HairtriggerTest is Test {
     }
 
     // ---------------------------------------------------------------------
-    // Fuzz — sizing math invariants over arbitrary reserves and prices
+    // Fuzz: sizing math invariants over arbitrary reserves and prices
     // ---------------------------------------------------------------------
 
     function testFuzz_optimalInRespectsBounds(uint256 r0, uint256 r1, uint256 sDest, uint256 sDear) public view {
@@ -352,7 +352,7 @@ contract HairtriggerTest is Test {
         r0 = bound(r0, 1e6, 1e30);
         r1 = bound(r1, 1e6, 1e30);
         sDear = bound(sDear, 1e22, 1e36);
-        bps = bound(bps, 0, 14); // up to +0.14% — inside 1/sqrt(gamma)-1 (~0.1503%)
+        bps = bound(bps, 0, 14); // up to +0.14%, inside 1/sqrt(gamma)-1 (~0.1503%)
         uint256 sDest = sDear + (sDear * bps) / 10_000;
         (uint256 size,) = reactive.optimalIn(r0, r1, sDest, sDear);
         assertEq(size, 0, "inside the two-fee band the optimum is zero");
@@ -378,7 +378,7 @@ contract HairtriggerTest is Test {
         m = bound(m, 10_100, 20_000);
         uint256 sDest = (sDear * m) / 10_000;
 
-        // Reserves consistent with the dest price — the exact relation the reactive recovers from a
+        // Reserves consistent with the dest price: the exact relation the reactive recovers from a
         // Swap log (r0 = L*Q96/S, r1 = L*S/Q96). Fuzzing them independently would compare against a
         // spot price the reserves do not actually imply.
         uint256 r0 = Math.mulDiv(liquidity, Q96, sDest);
@@ -469,7 +469,7 @@ contract HairtriggerTest is Test {
         assertFalse(sawGap, "no phantom GapDetected on a rejected callback");
         assertTrue(sawFailure, "CallbackFailed must be emitted");
 
-        // The price observation still landed (reserves recomputed at the new price) — the feed is kept.
+        // The price observation still landed (reserves recomputed at the new price); the feed is kept.
         (uint256 r0,) = reactive.venueReserves(CHAIN_A);
         assertGt(r0, SEED_WETH, "venue price was still observed despite the failed request");
     }
@@ -482,7 +482,7 @@ contract HairtriggerTest is Test {
         reactive.react(_swapLog(CHAIN_A, address(poolA), spA));
         assertEq(reactive.roundCounter(), 0);
 
-        // System recovers; the next tick fires with the same would-be round id — no cooldown penalty.
+        // System recovers; the next tick fires with the same would-be round id, no cooldown penalty.
         vm.etch(SYSTEM_ADDR, hex"00");
         vm.prank(SYSTEM_ADDR);
         reactive.react(_swapLog(CHAIN_A, address(poolA), spA));

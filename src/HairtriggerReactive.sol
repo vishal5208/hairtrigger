@@ -26,7 +26,7 @@ import {ISystemContract} from "reactive-lib/interfaces/ISystemContract.sol";
 contract HairtriggerReactive is AbstractReactive {
     /// @dev keccak256("Swap(address,address,int256,int256,uint160,uint128,int24)")
     uint256 private constant SWAP_TOPIC0 = 0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67;
-    /// @dev keccak256("Fill(uint256,uint8,uint256,uint256,uint160,uint64,uint256)") — ArbExecutor.Fill
+    /// @dev keccak256("Fill(uint256,uint8,uint256,uint256,uint160,uint64,uint256)"): ArbExecutor.Fill
     uint256 private constant FILL_TOPIC0 = 0x315b38b7541b63cbc5869731981e3329bb4a32919ba18156e7940439716ee671;
 
     uint256 private constant Q96 = 1 << 96;
@@ -62,7 +62,7 @@ contract HairtriggerReactive is AbstractReactive {
     uint256 public lastFireAt;
     /// @notice One arbitrage in flight at a time. Set when a callback is requested, cleared when the
     ///         executor's fast `Fill` for that round is observed, or released by `inFlightTimeout` if
-    ///         the callback is lost. Prevents a second trigger before the first has landed — including
+    ///         the callback is lost. Prevents a second trigger before the first has landed, including
     ///         a trigger caused by the fast fill's own Swap on the destination pool.
     bool public inFlight;
     uint256 public inFlightSince;

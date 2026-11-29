@@ -129,7 +129,7 @@ contract ArbExecutorTest is Test {
         assertLt(_quoteOut(TRADE_WETH), minOut, "the move lowered the achievable output");
 
         vm.prank(PROXY);
-        vm.expectRevert(); // MockPool.SlippageExceeded — the stale trade no longer clears its floor
+        vm.expectRevert(); // MockPool.SlippageExceeded, the stale trade no longer clears its floor
         executor.onArb(REACTIVE, 9, TRADE_WETH, minOut, detectedAt);
 
         // Nothing was recorded: the round is still available to fill at a revised price.

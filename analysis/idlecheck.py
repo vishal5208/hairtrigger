@@ -1,7 +1,7 @@
 """Verify the destination pool is idle between the fast fill and the control fill.
 
 For each of the 28 Version 1 rounds, count the Swap events emitted on the destination
-(Unichain Sepolia) MockPool in blocks ``(fastFillBlock, controlFillBlock]`` — after the
+(Unichain Sepolia) MockPool in blocks ``(fastFillBlock, controlFillBlock]``, after the
 fast fill block up to and including the control fill block. If the pool is idle between
 the two fills, that window holds exactly one Swap: the control's own fill.
 
@@ -71,7 +71,7 @@ def main():
         print(f"\n! fast and control fills share a block in rounds: {same_block}")
 
     if offenders:
-        print("\n! FAIL: Swap count above 1 in these rounds — not hidden, listed for review:")
+        print("\n! FAIL: Swap count above 1 in these rounds; not hidden, listed for review:")
         for rid, fb, cb, n in offenders:
             print(f"  round {rid}: blocks {fb}..{cb} hold {n} Swap events")
         sys.exit(1)

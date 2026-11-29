@@ -2,10 +2,10 @@
 
 Applies to the Version 1 fixed-size run only (data/archive/fixed-size/): the arbitrage trade is a
 constant 0.0004 WETH on both arms, so gas expressed in bps of the trade is flat across the run (it
-does not move with flow size — only the resulting gap does). We fit net_bps against the gap at
+does not move with flow size; only the resulting gap does). We fit net_bps against the gap at
 detection (slope ~1, so profit tracks the gap one-for-one) and report where net crosses zero per
 arm, plus the observed crossover rounds. Version 2 sizes each trade dynamically, where this linear
-model does not hold — use analysis/sizing.py for that data.
+model does not hold; use analysis/sizing.py for that data.
 
 Writes nothing; prints markdown to paste into the README. Reads data/rounds.csv.
 """

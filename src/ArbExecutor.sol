@@ -103,7 +103,7 @@ contract ArbExecutor is AbstractCallback {
         uint256 balance = IERC20(weth).balanceOf(address(this));
         if (balance == 0) return;
         if (amountIn_ > balance) {
-            // A smaller input returns a smaller output, so the guard must shrink with it —
+            // A smaller input returns a smaller output, so the guard must shrink with it;
             // otherwise the clamp causes the very SlippageExceeded revert it exists to avoid.
             minAmountOut_ = Math.mulDiv(minAmountOut_, balance, amountIn_);
             amountIn_ = balance;

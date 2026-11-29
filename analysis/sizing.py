@@ -11,8 +11,8 @@ origin pool and the keeper's mark-to-origin is the destination price itself. The
 rounds is meaningless; only cross-chain rounds show a real gap. The exclusion is reported, not
 silent.
 
-The offline proof that x* maximises profit — and that a fixed size under-trades wide gaps and over-
-trades inside the fee band — lives in test/Hairtrigger.t.sol (`test_dynamicBeatsFixedAtWideGap`,
+The offline proof that x* maximises profit, and that a fixed size under-trades wide gaps and over-
+trades inside the fee band, lives in test/Hairtrigger.t.sol (`test_dynamicBeatsFixedAtWideGap`,
 `test_fixedSizeOverTradesInsideFeeBand`), so it does not need reserves reconstructed here.
 
 Writes nothing; prints markdown to paste into the README.
@@ -80,7 +80,7 @@ def main():
         r["_gas_bps"] = float(r["gas_cost_eth"]) / float(r["amount_in_weth"]) * 10000
 
     r_all = pearson([r["_gap"] for r in fast], [r["_in"] for r in fast])
-    print(f"### Version 2 — {len(fast)} cross-chain rounds "
+    print(f"### Version 2: {len(fast)} cross-chain rounds "
           f"({len(fast_all)} fast fills total; excluded same-chain rounds: "
           f"{', '.join(sorted(same_chain, key=int)) if same_chain else 'none'})")
     print()
@@ -108,7 +108,7 @@ def main():
         paired = {rid: by_round[rid]["fast"]["_net_bps"] - by_round[rid]["control"]["_net_bps"]
                   for rid in clean_ids if "control" in by_round[rid]}
         print()
-        print("### Outcome — fast vs the +7 s copy")
+        print("### Outcome: fast vs the +7 s copy")
         print()
         print(f"- fast net > 0: {f_pos}/{len(f_bps)}  "
               f"(median {statistics.median(f_bps):+.0f} bps, "

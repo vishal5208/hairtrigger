@@ -25,17 +25,17 @@ def dec(value):
 
 def weth(value):
     if value is None:
-        return "—"
+        return "n/a"
     return f"{value:.9f}".rstrip("0").rstrip(".")
 
 
 def secs(value):
-    return "—" if value in (None, "") else f"{value}s"
+    return "n/a" if value in (None, "") else f"{value}s"
 
 
 def rnk(value):
     if not value:
-        return "—"
+        return "n/a"
     return f"{Decimal(value) / Decimal(10**18):.6f}".rstrip("0").rstrip(".")
 
 
@@ -82,13 +82,13 @@ def main():
         origin = chain_name(int(base["origin_chain"]))
         flow = weth(dec(base["flow_size_weth"]))
         detect = base["gap_at_detection_bps"]
-        f_gap = fast["gap_at_fill_bps"] if fast else "—"
-        c_gap = control["gap_at_fill_bps"] if control else "—"
+        f_gap = fast["gap_at_fill_bps"] if fast else "n/a"
+        c_gap = control["gap_at_fill_bps"] if control else "n/a"
         f_net = dec(fast["net_profit_eth"]) if fast else None
         c_net = dec(control["net_profit_eth"]) if control else None
-        f_e2e = secs(fast["latency_end_to_end_sec"]) if fast else "—"
-        c_e2e = secs(control["latency_end_to_end_sec"]) if control else "—"
-        open_flag = base["gap_still_open_at_7s"] or "—"
+        f_e2e = secs(fast["latency_end_to_end_sec"]) if fast else "n/a"
+        c_e2e = secs(control["latency_end_to_end_sec"]) if control else "n/a"
+        open_flag = base["gap_still_open_at_7s"] or "n/a"
 
         if f_net is not None:
             fast_nets.append(f_net)
@@ -117,7 +117,7 @@ def main():
     if msg_lat:
         lo, hi = min(msg_lat), max(msg_lat)
         print(
-            f"- Message leg (origin swap → Lasna reaction): sub-second — observed block-time "
+            f"- Message leg (origin swap → Lasna reaction) is sub-second: the observed block-time "
             f"delta {lo}..{hi}s is ±1s block quantization plus unsynchronized cross-chain clocks, "
             f"so it is reported as a bound, not a signed latency; the per-round origin and Lasna "
             f"block numbers are the provenance"
@@ -160,7 +160,7 @@ def main():
     print("|---:|---|---|---|---|")
 
     def hs(value):
-        return f"`{value}`" if value else "—"
+        return f"`{value}`" if value else "n/a"
 
     for round_id in sorted(rounds):
         pair = rounds[round_id]
@@ -188,7 +188,7 @@ def main():
                 continue
             print(
                 f"| {round_id} | {arm} | {weth(dec(row['gross_profit_eth']))} "
-                f"| {weth(dec(row['net_profit_eth']))} | {row['net_profit_bps'] or '—'} "
+                f"| {weth(dec(row['net_profit_eth']))} | {row['net_profit_bps'] or 'n/a'} "
                 f"| {row['gas_used']} | {weth(dec(row['gas_cost_eth']))} "
                 f"| {rnk(row['callback_cost_rnk'])} | `{row['fill_tx']}` |"
             )
