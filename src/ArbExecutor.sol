@@ -3,6 +3,7 @@ pragma solidity ^0.8.29;
 
 import {IERC20} from "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
+import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {AbstractCallback} from "reactive-lib/base/AbstractCallback.sol";
 import {IPayable} from "reactive-lib/interfaces/IPayable.sol";
 import {IMockPool} from "./MockPool.sol";
@@ -97,12 +98,22 @@ contract ArbExecutor is AbstractCallback {
     {
         // Replay guard: a duplicated callback (or a resubmitted control) must not fill twice.
         if (filled[roundId_][arm_]) revert AlreadyFilled(roundId_, arm_);
-        filled[roundId_][arm_] = true;
 
         // Sizing is dynamic, so clamp to the inventory we actually hold instead of reverting.
         uint256 balance = IERC20(weth).balanceOf(address(this));
-        if (amountIn_ > balance) amountIn_ = balance;
+        if (balance == 0) return;
+        if (amountIn_ > balance) {
+            // A smaller input returns a smaller output, so the guard must shrink with it —
+            // otherwise the clamp causes the very SlippageExceeded revert it exists to avoid.
+            minAmountOut_ = Math.mulDiv(minAmountOut_, balance, amountIn_);
+            amountIn_ = balance;
+        }
         if (amountIn_ == 0) return;
+
+        // Mark only once a fill is actually about to happen; a zero-inventory return above must
+        // leave the round open so a later call can still fill it.
+        filled[roundId_][arm_] = true;
+
         uint256 amountOut = pool.swap(true, amountIn_, minAmountOut_, address(this));
         emit Fill(roundId_, arm_, amountIn_, amountOut, pool.sqrtPriceX96(), detectedAt_, block.timestamp);
     }

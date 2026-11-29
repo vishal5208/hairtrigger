@@ -2,6 +2,7 @@
 pragma solidity ^0.8.29;
 
 import {Test} from "forge-std/Test.sol";
+import {Vm} from "forge-std/Vm.sol";
 import {IPayable} from "reactive-lib/interfaces/IPayable.sol";
 import {AbstractCallback} from "reactive-lib/base/AbstractCallback.sol";
 import {AbstractPayer} from "reactive-lib/base/AbstractPayer.sol";
@@ -141,6 +142,67 @@ contract ArbExecutorTest is Test {
         uint256 r1 = MockPool(address(pool)).reserve1();
         uint256 inAfterFee = (amountIn * 9_970) / 10_000;
         return (r1 * inAfterFee) / (r0 + inAfterFee);
+    }
+
+    function test_clampScalesMinOutSoReducedFillSucceeds() public {
+        uint64 detectedAt = uint64(block.timestamp);
+        uint256 minOut = _quoteOut(TRADE_WETH);
+
+        // The reactive sized the trade for its full size, but this executor holds less.
+        ArbExecutor limited =
+            new ArbExecutor(IPayable(payable(PROXY)), REACTIVE, address(weth), IMockPool(address(pool)), address(this));
+        uint256 held = TRADE_WETH / 2;
+        weth.mint(address(limited), held);
+
+        // Output at the reduced size is below the unscaled guard, so the old clamp reverted
+        // SlippageExceeded. Scaling the guard by the same ratio lets the reduced fill through.
+        assertLt(_quoteOut(held), minOut, "reduced output is below the original guard");
+
+        vm.recordLogs();
+        vm.prank(PROXY);
+        limited.onArb(REACTIVE, 11, TRADE_WETH, minOut, detectedAt);
+
+        (uint256 filledIn,) = _fillData(vm.getRecordedLogs());
+        assertEq(filledIn, held, "filled at the clamped size");
+        assertTrue(limited.filled(11, 0));
+        assertGt(htrg.balanceOf(address(limited)), 0);
+    }
+
+    function test_zeroInventoryDoesNotBurnRound() public {
+        uint64 detectedAt = uint64(block.timestamp);
+        ArbExecutor empty =
+            new ArbExecutor(IPayable(payable(PROXY)), REACTIVE, address(weth), IMockPool(address(pool)), address(this));
+
+        vm.recordLogs();
+        vm.prank(PROXY);
+        empty.onArb(REACTIVE, 12, TRADE_WETH, 0, detectedAt);
+
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        for (uint256 i; i < logs.length; ++i) {
+            assertTrue(
+                logs[i].topics.length == 0 || logs[i].topics[0] != ArbExecutor.Fill.selector, "no Fill on zero inventory"
+            );
+        }
+        assertFalse(empty.filled(12, 0), "round must stay open");
+        assertEq(htrg.balanceOf(address(empty)), 0);
+
+        // A later call for the same round is not blocked by AlreadyFilled.
+        weth.mint(address(empty), TRADE_WETH);
+        vm.prank(PROXY);
+        empty.onArb(REACTIVE, 12, TRADE_WETH, 0, detectedAt);
+        assertTrue(empty.filled(12, 0));
+        assertGt(htrg.balanceOf(address(empty)), 0);
+    }
+
+    /// @dev Returns the first Fill log's amountIn/amountOut, reverting if none was emitted.
+    function _fillData(Vm.Log[] memory logs) private pure returns (uint256 amountIn, uint256 amountOut) {
+        for (uint256 i; i < logs.length; ++i) {
+            if (logs[i].topics.length > 0 && logs[i].topics[0] == ArbExecutor.Fill.selector) {
+                (amountIn, amountOut,,,) = abi.decode(logs[i].data, (uint256, uint256, uint160, uint64, uint256));
+                return (amountIn, amountOut);
+            }
+        }
+        revert("no Fill event");
     }
 
     function test_killSwitchBlocksBothArms() public {

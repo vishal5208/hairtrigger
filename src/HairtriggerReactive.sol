@@ -13,9 +13,11 @@ import {ISystemContract} from "reactive-lib/interfaces/ISystemContract.sol";
 /// @dev Price is carried in the canonical Uniswap V3 Swap event's `sqrtPriceX96` field:
 ///      sqrt(HTRG per WETH) * 2^96. A higher sqrt price means HTRG is cheaper. All pools are ours and
 ///      use the same token roles on every chain, so the values are directly comparable. Reserves are
-///      recovered from each event's (`sqrtPriceX96`, `liquidity`) pair, so a position is rebuilt
-///      exactly from the log without tracking signed deltas. All timing uses block.timestamp; block
-///      numbers are logged for joins only and never used for delay math.
+///      recovered from each event's (`sqrtPriceX96`, `liquidity`) pair: these are our MockPools, so
+///      `liquidity` is `sqrt(r0*r1)` by construction and the position is rebuilt from the log (integer
+///      rounding aside) without tracking signed deltas. This would not work on a real V3 pool, whose
+///      `liquidity` is only the active in-range liquidity, not `sqrt(r0*r1)`. All timing uses
+///      block.timestamp; block numbers are logged for joins only and never used for delay math.
 ///
 ///      Routing is N-venue: on every observed swap we re-scan all venues, choose the cheapest one
 ///      that has an executor as the destination, and use the dearest observed price as the
@@ -340,8 +342,10 @@ contract HairtriggerReactive is AbstractReactive {
         gapBps = _relativeGapBps(bestPrice, worstPrice);
     }
 
-    /// @dev Recovers reserves from a V3 Swap event: liquidity L = sqrt(r0*r1), price p = r1/r0 = S^2/Q96^2,
-    ///      so r0 = L*Q96/S and r1 = L*S/Q96. Zero fields leave the known reserves untouched.
+    /// @dev Recovers reserves from a MockPool Swap event: our mock emits L = sqrt(r0*r1) as its
+    ///      `liquidity`, and p = r1/r0 = S^2/Q96^2, so r0 = L*Q96/S and r1 = L*S/Q96 (floor rounding at
+    ///      each step). A real V3 pool's `liquidity` is only the in-range liquidity, so this recovery is
+    ///      specific to these mocks. Zero fields leave the known reserves untouched.
     function _applySwap(Venue storage v, uint160 sqrtPrice, uint128 liquidity) private {
         if (sqrtPrice == 0 || liquidity == 0) return;
         v.reserve0 = Math.mulDiv(liquidity, Q96, sqrtPrice);

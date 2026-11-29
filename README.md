@@ -20,7 +20,7 @@ To separate the network's delivery cost from our contract's, a second reactive c
 | end-to-end (origin block → delivery) | 2 s | 2 s | 3 s |
 | message (origin block → Lasna reaction) | −1 s | −1 s | 0 s |
 
-These are the arb callbacks' numbers: callback leg median 3 s, end-to-end median 2 s. A callback that performs no contract work arrives in the same time as the one that executes the trade, so the 2–3 seconds is relayer transit plus destination block inclusion — the floor of that path in our runs on Lasna. The no-op also ran at a 200,000 gas limit against the arb callback's 400,000 and delivered in the same time. Reactive's own documentation states that a higher `gasLimit` does not accelerate delivery or increase priority, and the callback configuration carries only `chainId`, `recipient`, `gasLimit` and `payload`, with no priority field ([dev.reactive.network](https://dev.reactive.network/economy)); the spec says it, and these 20 deliveries confirm it. Gas remaining at delivery was essentially constant (22,888, two trials at 22,899 of the forwarded budget), as expected for a fixed payload. The message leg again reads −1..0 s, the same whole-second clock quantization described in the limitations.
+They coincide with the arb callbacks' medians — callback leg 3 s, end-to-end 2 s — so a callback that performs no contract work arrives in the same time as the one that executes the trade, and the 2–3 seconds is relayer transit plus destination block inclusion, the floor of the Lasna→Unichain path in our runs. The no-op ran at a 200,000 gas limit against the arb callback's 400,000 and delivered in the same time. Reactive's own documentation states that a higher `gasLimit` does not accelerate delivery or increase priority, and the callback configuration carries only `chainId`, `recipient`, `gasLimit` and `payload`, with no priority field ([dev.reactive.network](https://dev.reactive.network/economy)); the spec says it, and these 20 deliveries confirm it. `gasLimit` is the callback transaction's gas ceiling, not the amount handed to the contract: the proxy reserves a fixed 130,000 (`_extraGas` 80,000 + `_maxChargeGas` 50,000) before calling the recipient. The no-op still had 22,888 gas left inside the callback at delivery (22,899 in two of the twenty) — far below its nominal ceiling — and arrived in the same 2–3 s. The message leg again reads −1..0 s, the same whole-second clock quantization described in the limitations.
 
 ### The pool is idle between the fills
 
@@ -311,7 +311,7 @@ So how small a gap is still worth taking depends on your deadline: **below ~200 
 
 Round 8's callback cost reads 0 because the liability sampler did not observe a drop that round (the charge settled on a later block); the true per-round cost is the steady ~0.041 REACT visible in almost every other row.
 
-`gas_cost_eth` is `gas_used × effectiveGasPrice` read from each fill receipt, not a fixed per-gas constant. The control fills in rounds 5, 14 and 19 were included at a 3× higher network base fee (effective gas price 1.5e-3 gwei vs 5e-4 gwei, verified in the fill receipts), so the same gas yields a 3× cost there — arithmetic, not an error. Each fast-arm fill costs 1.93e-7 WETH of gas: 0.4% of gross on the widest round and 6.2% on the narrowest (round 32).
+`gas_cost_eth` is `gas_used × effectiveGasPrice` read from each fill receipt, not a fixed per-gas constant. The base fee was 5e-4 gwei throughout; the fast fills' transactions paid a 1e-3 gwei priority fee (the relayer's default), so their effective price is 1.5e-3 gwei. The keeper's control transactions normally paid a 1-wei tip (5e-4 gwei effective); the control fills in rounds 5, 14 and 19 also carried the 1e-3 gwei priority fee (1.5e-3 gwei effective), so the same gas yields a 3× cost there — arithmetic, not an error. Each fast-arm fill costs 1.93e-7 WETH of gas: 0.4% of gross on the widest round and 6.2% on the narrowest (round 32).
 
 ## The second-trader counterfactual
 
@@ -329,9 +329,9 @@ x* = r0 · ( sqrt(γ)·sDest − sDear ) / (γ · sDear)
 
 computed in integer `Math.mulDiv` with `sqrtGammaQ96 = sqrt(γ)·2^96` precomputed in the constructor. If `sqrt(γ)·sDest ≤ sDear` (inside the fee band) the optimum is zero and **no callback is sent**. Additive costs — gas and the callback fee — do not move the argmax, so the reactive maximises gross and the executor's realised fill decides whether the round clears. The result is clamped to `[minTradeWeth, maxTradeWeth]`: the floor skips dust trades, the cap keeps a wild price from draining inventory.
 
-**Reserves from one log.** The reactive recovers each venue's reserves from the V3 `Swap` event alone — `liquidity L = sqrt(r0·r1)` and `sqrtPrice S = sqrt(r1/r0)·2^96`, so `r0 = L·2^96/S` and `r1 = L·S/2^96` — and rebuilds them on every matching swap. No signed-delta tracking, no separate state to drift; each event re-anchors the position. The initial reserves are derived at deploy from the seed (`initialLiquidity = floor(sqrt(seedWeth·seedHtrg))`, the same value `MockPool` emits).
+**Reserves from one log.** The reactive recovers each venue's reserves from the MockPool `Swap` event alone — our mock emits `liquidity L = sqrt(r0·r1)` (a real V3 pool's `liquidity` is only the in-range amount, so this recovery is mock-specific) and `sqrtPrice S = sqrt(r1/r0)·2^96`, so `r0 = L·2^96/S` and `r1 = L·S/2^96` — and rebuilds them on every matching swap. No signed-delta tracking, no separate state to drift; each event re-anchors the position. The initial reserves are derived at deploy from the seed (`initialLiquidity = floor(sqrt(seedWeth·seedHtrg))`, the same value `MockPool` emits).
 
-**Two bugs fixed in passing.** The old `minAmountOut` used the *spot* price and ignored the 30 bps fee and price impact; it is now the actual constant-product output for `x*`, less `slippageBps`. And the executor clamps `amountIn` to its WETH balance instead of reverting when inventory is short.
+**Bugs fixed along the way.** The old `minAmountOut` used the *spot* price and ignored the 30 bps fee and price impact; it is now the actual constant-product output for `x*`, less `slippageBps`. The executor clamps `amountIn` to its WETH balance instead of reverting when inventory is short, scaling `minAmountOut` by the same ratio so the reduced trade still clears the guard the reactive set for the full size. And it sets its replay flag only once a fill is actually attempted, so a zero-inventory callback leaves the round open instead of burning it and stranding the reactive's in-flight window until timeout.
 
 **No double-fill.** A single arbitrage is in flight at a time. On trigger the reactive sets `inFlight`; a new trigger is refused until either the executor's fast `Fill(roundId, arm=0)` is observed (the reactive subscribes to `Fill` on both executors and closes the matching round) or `inFlightTimeout` (default 30 s) releases a lost callback. Because the fast fill's own `Swap` on the destination pool lands *while* the window is open, it updates the venue price but cannot be misread as a fresh trigger; the `Fill` that follows closes the window. The executor also keeps `filled[roundId][arm]` and reverts `AlreadyFilled` on any duplicate delivery, so a replayed callback cannot fill twice and the fast/control arms stay independent.
 
@@ -432,11 +432,15 @@ The keeper's `runControl()` sender must be the executor owner (the deploying add
 ## Repo layout
 
 ```
-src/        HairtriggerReactive.sol, ArbExecutor.sol, MockPool.sol, HairtriggerToken.sol
-script/     DeployPool, DeployReactive, DeployExecutor, SetExecutor, Flow
-test/       Hairtrigger.t.sol, ArbExecutor.t.sol, Invariant.t.sol (51 tests incl. fuzz + invariants)
-analysis/   chain.py, keeper.py, idlecheck.py, table.py, breakeven.py, sizing.py, pingfloor.py, bootstrap.py
-data/       rounds_raw.jsonl, rounds.csv, keeper_state.json (generated)
+src/        HairtriggerReactive.sol, ArbExecutor.sol, MockPool.sol, HairtriggerToken.sol,
+            PingReactive.sol, PingExecutor.sol
+script/     DeployPool, DeployReactive, DeployExecutor, SetExecutor, Flow,
+            DeployPingReactive, DeployPingExecutor, SetPingTarget
+test/       Hairtrigger.t.sol, ArbExecutor.t.sol, Invariant.t.sol (53 tests incl. fuzz + invariants)
+analysis/   chain.py, keeper.py, backfill_detected_tx.py, idlecheck.py, table.py, breakeven.py,
+            sizing.py, pingfloor.py, bootstrap.py
+data/       rounds.csv + rounds_raw.jsonl (Version 1), v2-rounds.csv + v2-rounds_raw.jsonl
+            (Version 2), keeper_state.json (generated)
 data/archive/fixed-size/   frozen Version 1 dataset (28 rounds)
 ```
 
@@ -448,7 +452,7 @@ data/archive/fixed-size/   frozen Version 1 dataset (28 rounds)
 forge test
 ```
 
-Covers the canonical topic, pool price/fee/slippage behavior, gap firing and cooldown, authorization on both contracts, the seven-second gate, and the paired assertion that the delayed fill is strictly worse than the fast fill. The Version 2 sizing tests cover the closed-form optimum (zero inside the fee band, growing with the gap, clamped to the cap), fee-aware `minAmountOut`, reserve recovery from a single `Swap` log, and the two-sided proof that dynamic sizing beats a fixed size at wide gaps and skips inside the fee band where a fixed size loses money. The in-flight/replay tests cover the window blocking a second trigger, a control fill not closing it, the timeout releasing it, a duplicate fast callback reverting, and the fast/control arms staying independent for the same round.
+Covers the canonical topic, pool price/fee/slippage behavior, gap firing and cooldown, authorization on both contracts, the seven-second gate, and the paired assertion that the delayed fill is strictly worse than the fast fill. The Version 2 sizing tests cover the closed-form optimum (zero inside the fee band, growing with the gap, clamped to the cap), fee-aware `minAmountOut`, reserve recovery from a single `Swap` log, and the two-sided proof that dynamic sizing beats a fixed size at wide gaps and skips inside the fee band where a fixed size loses money. The in-flight/replay tests cover the window blocking a second trigger, a control fill not closing it, the timeout releasing it, a duplicate fast callback reverting, and the fast/control arms staying independent for the same round. Short inventory is covered too: a fill whose input is clamped scales its `minAmountOut` and succeeds, and a zero-balance callback emits no `Fill` and leaves the round fillable.
 
 Beyond the example-based cases the suite runs a fuzz campaign and a stateful invariant campaign:
 
