@@ -370,6 +370,8 @@ The control losing all 23 is the result, not a defect. Version 2 sizes the fast 
 - **Control arm.** The +7s execution is ours, run by `analysis/keeper.py`. It is not another participant.
 - **Pricing.** Destination gas is paid in ETH and treated as WETH 1:1 (redeemable on both chains). RNK is not converted.
 
+On a pool with real competitors the window between the two fills would not be empty, so this paired design could not be repeated there. That is why the next build watches live pools and measures whether the gap survives the callback, rather than trading it.
+
 ## Reproduce
 
 Prerequisites: Foundry, a funded key on Base Sepolia and Unichain Sepolia (ETH), and RNK on Lasna from the Reactive faucet.
