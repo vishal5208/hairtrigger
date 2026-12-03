@@ -6,6 +6,7 @@ and median fast minus median control, as specified.
 """
 
 import csv
+import os
 import statistics
 import sys
 from decimal import Decimal
@@ -195,4 +196,11 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except BrokenPipeError:
+        # A downstream reader (e.g. `| head`) closed the pipe. Silence the
+        # flush-at-exit noise and exit without a traceback.
+        devnull = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(devnull, sys.stdout.fileno())
+        sys.exit(1)
